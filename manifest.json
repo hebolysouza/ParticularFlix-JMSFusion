@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/hebolysouza/ParticularFlix-JMSFusion/main/img/icon.png",
     "versions": [
     {
+      "version": "4.0.0.18",
+      "changelog": "v4.0.0.18 (ParticularFlix fork)\n\nPerformance release for Jellyfin 12 (net10.0, validated on 12.3). Same plugin GUID, settings kept, no feature removed, same number of slider cards. Jellyfin 10.11.x: stay on 3.8.2.45. Reload open tabs after updating (phones too).\n\nPerformance: slider backgrounds are downloaded on demand instead of for every card; phones no longer download each background twice; caches and language texts are no longer stored with the settings; lighter configuration response; fewer repeated requests; less work while the page loads, while scrolling and while idle.\n\nFixes: first slider card stuck on the blurred thumbnail, pause screen missing some videos, studio hubs 401 on the first request, device id shared between browsers, settings import accepting a list-cache backup.\n\nSecurity: the settings audit trail is no longer sent to regular users and the parental PIN hash is no longer sent to browsers by /JMSFusion/config.",
+      "targetAbi": "12.0.0.0",
+      "sourceUrl": "https://github.com/hebolysouza/ParticularFlix-JMSFusion/releases/download/v4.0.0.18/JMSFusion-4.0.0.18-server.zip",
+      "checksum": "793e4d54e9b90c070169773939248ab2",
+      "timestamp": "2026-12-30T18:57:35.4734168Z"
+    },
+    {
       "version": "4.0.0.17",
       "changelog": "v4.0.0.17 (ParticularFlix fork)\n\nPhones and header release for Jellyfin 12 (net10.0, validated on 12.3), rolling up the unpublished builds 4.0.0.14 to 4.0.0.16. Same plugin GUID, settings kept. Jellyfin 10.11.x: stay on 3.8.2.45. Reload open tabs after updating (phones too).\n\nPhones: no more flashing slider cards (the new card was drawn in pieces at every swap; neighbor cards are now already drawn on their own layers), the next card arrives sharp, the settings panel (F2) fills the screen with a visible close button and pinned Save/Apply, and \"Copy the slider cards to phones\" on the plugin page gives phones the same slider cards as the desktop (only the API Query settings; the phone layout stays), with undo.\n\nHeader (extras/particularflix-modern-header.js, JMS custom folder): library icons no longer flash their names after a click, libraries named \"Acervo...\" get an amber dot and a name label on hover, and the library toolbar is centered on desktop.\n\nFull notes: https://github.com/hebolysouza/ParticularFlix-JMSFusion/blob/main/CHANGELOG.md",
       "targetAbi": "12.0.0.0",
