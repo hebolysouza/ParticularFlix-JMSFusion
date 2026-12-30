@@ -15,11 +15,12 @@ Performance release: less to download, less to parse and less work in the browse
 - **Lighter configuration response**: `/JMSFusion/config` sent administrators the whole plugin configuration on every page load (saved layouts of all users, lists, requests, audit trail). It now sends only what the pages read.
 - **Less work while the Home page loads**: the observers that follow the page no longer search the whole page on every change (Home row order, recovery of missing rows, profile button, search bridge, subtitle customizer, notifications button), row arrows are written only when they change, and posters that finish loading no longer trigger a new measurement of a row that already scrolls.
 - **External fonts no longer hold back the slider**: the Google Fonts imports sat inside five stylesheets, and a stylesheet is only applied after its imports finish. They now live in their own file. A duplicated Roboto Condensed request was removed.
-- **Fewer repeated requests**: titles without a video of their own (series, collections) were requested one by one again just for the quality badge, holding back the badges of the next cards; the resume list of the notifications panel asked for each item separately; and the slider asked for disc art that the title does not have (one 404 per card).
+- **Fewer repeated requests**: titles without a video of their own (series, collections) were requested one by one again just for the quality badge, holding back the badges of the next cards; the resume list of the notifications panel asked for each item separately; and the slider asked for disc art that the title does not have (one 404 per card). The cache of the recent rows is written to the server once per load instead of once per row.
 - **Turkish texts on demand**: they were downloaded by everyone; now they load like the other languages.
 - **Frosted glass on phones and tablets**: the blur of the badges stays only on the front card and its neighbors, and two blurs behind fully opaque backgrounds were removed. Nothing visible changes.
 
 ### Fixes
+- **First slider card stuck on the blurred thumbnail**: the full-size background of the first card was requested before the card was on the page and the request was dropped, so the card could stay blurred until the first change.
 - **Pause screen**: videos that appeared between two page updates could be missed and were only picked up later by the fallback check.
 - **Studio hub visibility**: the first request of the page could go out without the session token and fail with 401.
 - **One device per browser**: the Jellyfin device id was part of the synchronized settings, so different browsers of the same user could identify themselves as the same device.

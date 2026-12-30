@@ -200,7 +200,9 @@ export async function openDirRowsDB() {
     __recentRowsDb = createScopedJsonDb({
       cacheType: STORE_TYPE,
       defaultData: () => ({ items: {}, meta: {} }),
-      saveDelayMs: 800,
+      // Fork ParticularFlix 4.0.0.18: as fileiras ficam prontas ao longo de ~3 s e cada uma regravava o cache inteiro
+      // (~140 KB, com copia e comparacao na thread da pagina). Uma gravacao so, no fim.
+      saveDelayMs: 4000,
       retryDelayMs: 2200,
       legacyDbNames: [DB_NAME],
       stableIgnoreFields: STABLE_IGNORE_FIELDS

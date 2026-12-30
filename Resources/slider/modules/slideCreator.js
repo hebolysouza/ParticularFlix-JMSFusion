@@ -994,6 +994,9 @@ async function createSlide(item, options = {}) {
   } else {
     slidesContainer.appendChild(frag);
   }
+  // Fork ParticularFlix 4.0.0.18: o pedido do fundo cheio feito na criacao era descartado (a imagem ainda nao estava na
+  // pagina) e o primeiro card podia ficar na miniatura borrada ate a primeira troca. Agora e pedido ja na pagina.
+  if (isFirstSlide) backdropImg.__requestHi?.({ eagerLoad: true, fetchPriority: "high", immediate: true });
   if (!suppressInitialDisplay && slideChildren.length === 0) {
     import("./navigation.js").then(mod => mod.displaySlide(0));
   }
