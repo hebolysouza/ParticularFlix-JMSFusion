@@ -3680,7 +3680,10 @@ function hideOverlay(opts = {}) {
     window.__jmsPauseOverlay._boundUnload2 = true;
   }
 
+  // Fork ParticularFlix 4.0.0.18: os videos achados entre um lote e o quadro seguinte se perdiam (o lote inteiro era
+  // descartado) e a tela de pausa so ligava pela varredura reserva. A fila agora e unica e todo lote e lido.
   let _moQueued = false;
+  const queue = new Set();
   function shouldSkipDeepNode(n) {
     try {
       const ch = n.childElementCount || 0;
@@ -3695,10 +3698,6 @@ function hideOverlay(opts = {}) {
         if (overlayVisible) hideOverlay();
         return;
       }
-      if (_moQueued) return;
-      _moQueued = true;
-
-      const queue = new Set();
       for (const m of muts) {
         m.addedNodes?.forEach((n) => {
           if (n.nodeType !== 1) return;
@@ -3733,9 +3732,13 @@ function hideOverlay(opts = {}) {
           }
         });
       }
+      if (_moQueued || !queue.size) return;
+      _moQueued = true;
       LC.addRaf(() => {
         _moQueued = false;
-        queue.forEach((v) => { try { bindVideo(v, 'mo'); } catch {} });
+        const found = [...queue];
+        queue.clear();
+        found.forEach((v) => { if (v.isConnected) { try { bindVideo(v, 'mo'); } catch {} } });
       });
     })
   );

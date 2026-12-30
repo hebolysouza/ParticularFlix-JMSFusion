@@ -501,18 +501,6 @@ async function createSlide(item, options = {}) {
     csMark("backdrop-probe-done");
   }
 
-  function storeBackdropUrl(id, url) {
-    try {
-      const stored = JSON.parse(localStorage.getItem("backdropUrls")) || [];
-      if (!stored.includes(url)) {
-        stored.push(url);
-        const MAX = 500;
-        const trimmed = stored.slice(-MAX);
-        localStorage.setItem("backdropUrls", JSON.stringify(trimmed));
-      }
-    } catch {}
-  }
-
   function buildSlideBackdropUrl(id, index = "0") {
     const idx = Math.max(0, Number(index) || 0);
     const tag = Array.isArray(item?.BackdropImageTags) ? (item.BackdropImageTags[idx] || "") : "";
@@ -539,7 +527,6 @@ async function createSlide(item, options = {}) {
   const discUrl = S(`/Items/${parentId}/Images/Disc`);
   const logoExists = true;
 
-  storeBackdropUrl(parentId, autoBackdropUrl);
 
   const manualBackdropUrl = {
     backdropUrl: buildSlideBackdropUrl(parentId, 0),
@@ -658,8 +645,14 @@ async function createSlide(item, options = {}) {
     }
   });
 
+  // Fork ParticularFlix 4.0.0.18: cada slide criado baixava e decodificava o fundo em resolucao cheia (55 slides = 23 MB na
+  // primeira carga, quase tudo sem nunca aparecer). Agora so os primeiros; os seguintes sao aquecidos a cada troca
+  // (warmUpcomingBackdrops) e qualquer salto pede o fundo certo na hora, por cima da miniatura.
+  const slidePosition = Number.isInteger(insertAt) && insertAt >= 0 ? insertAt : existingSlides.length;
   if ((!LOW_POWER_PEAK || isFirstSlide) && allowPeakWarm) {
-    backdropWarmQueue.enqueue(finalBackdropForWarm, { shortPreload: true });
+    if (slidePosition <= NEIGHBOR_WARM_COUNT) {
+      backdropWarmQueue.enqueue(finalBackdropForWarm, { shortPreload: true });
+    }
     const warmObserver = new IntersectionObserver((entries, obs) => {
       entries.forEach(entry => {
         if (entry.isIntersecting && (!backdropImg.__peakManaged || isPeakBackdropEligible(backdropImg))) {

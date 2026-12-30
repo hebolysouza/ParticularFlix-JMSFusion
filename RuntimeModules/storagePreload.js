@@ -112,7 +112,24 @@ const DENY_KEYS = new Set([
   "jms:lastPlayNowDebug",
   "jms_backdrop_index",
   "userTopGenresCache",
-  "userTopGenres_v2"
+  "userTopGenres_v2",
+  // Fork ParticularFlix 4.0.0.18: dados derivados ou do aparelho, que nao sao preferencia. Eram ~95% do snapshot
+  // (centenas de KB baixados a cada carga e regravados no servidor a cada mudanca) e o _deviceId2 fazia varios
+  // navegadores usarem o mesmo aparelho. Continuam no localStorage de cada navegador, so nao sincronizam.
+  "languageLabels",
+  "backdropUrls",
+  "_deviceId2",
+  "JMS_UPT_LAST_CHECK",
+  // Campos de um arquivo de backup do cache de listas carregado por engano como backup de configuracao.
+  "data",
+  "metadata",
+  "scope",
+  "title",
+  "format",
+  "exportedAt",
+  "backupVersion",
+  "cacheKey",
+  "cacheType"
 ]);
 
 const DENY_PREFIXES = [
@@ -125,8 +142,13 @@ const DENY_PREFIXES = [
   "jms:last",
   "jms_indexer_",
   "studioHub_",
-  "avatar-"
-];
+  "avatar-",
+  "jms:recentRows:",
+  "jf_profileChooser_"
+].map(prefix => prefix.toLowerCase());
+
+// Copia do usuario que o jellyfin-web guarda ("user-<id>-<servidor>").
+const DENY_CACHED_USER = /^user-[0-9a-f]{32}-[0-9a-f]{32}$/;
 
 const managedKeys = new Set(EXPLICIT_KEYS);
 const profile = detectProfile();
@@ -254,6 +276,7 @@ function computeDeniedKey(normalized) {
   if (DENY_KEYS.has(normalized)) return true;
   if (DENY_PREFIXES.some(prefix => lowered.startsWith(prefix))) return true;
   if (/token|credential|session/i.test(normalized)) return true;
+  if (DENY_CACHED_USER.test(lowered)) return true;
   return false;
 }
 
@@ -553,7 +576,19 @@ function patchLocalStorage() {
   };
 }
 
+// Fork ParticularFlix 4.0.0.18: tira do navegador as sobras que o snapshot antigo espalhava e que nada le.
+function dropLegacyDerivedKeys() {
+  try {
+    const stale = ["languageLabels", "backdropUrls"];
+    if (originalGetItem("backupVersion") !== null && originalGetItem("cacheType") !== null) {
+      stale.push("data", "metadata", "scope", "title", "format", "exportedAt", "backupVersion", "cacheKey", "cacheType");
+    }
+    for (const key of stale) originalRemoveItem(key);
+  } catch {}
+}
+
 async function loadServerSnapshot() {
+  dropLegacyDerivedKeys();
   loadedUserId = readAuthContext().userId;
   try {
     const payload = await loadSharedUserSettingsSnapshot(profile);

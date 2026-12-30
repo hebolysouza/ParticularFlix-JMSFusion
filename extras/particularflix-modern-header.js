@@ -1044,9 +1044,28 @@
             syncModernFlag(header);
             return;
         }
+        queueFit(toolbar, stack, logo);
+        syncModernFlag(header);
+    }
+
+    // Fork ParticularFlix 4.0.0.18: medir a barra dentro do observador obrigava o navegador a recalcular a pagina inteira na
+    // hora, varias vezes durante a carga. A medicao agora roda uma vez por quadro, ainda antes da pintura.
+    var fitPending = null;
+    function queueFit(toolbar, stack, logo) {
+        var waiting = !!fitPending;
+        fitPending = { toolbar: toolbar, stack: stack, logo: logo };
+        if (waiting) return;
+        requestAnimationFrame(function () {
+            var p = fitPending;
+            fitPending = null;
+            if (!p || !p.toolbar.isConnected || !p.stack.isConnected) return;
+            try { runFit(p.toolbar, p.stack, p.logo); } catch (e) {}
+        });
+    }
+
+    function runFit(toolbar, stack, logo) {
         var sig = toolbar.clientWidth + "|" + window.innerWidth + "|" + stack.children.length + "|" + stack.textContent.length + "|" + (document.getElementById("jfNotifBtn") ? 1 : 0) + "|" + toolbar.children.length;
         if (sig !== lastFitSig) { lastFitSig = sig; fitNav(toolbar, stack, logo); }
-        syncModernFlag(header);
     }
 
     function safePlace() {
@@ -1118,12 +1137,20 @@
         try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { lastFitSig = ""; schedule(); }); } catch (e) {}
         var lastUrl = location.href;
         pfPoll = setInterval(function () {
+            if (document.hidden) return;
             if (location.href !== lastUrl) { lastUrl = location.href; schedule(); }
             if (isVideoRoute()) { try { syncVideo(); } catch (e) {} }
             // So no Modern: no Legado as paginas do Enhanced ficam onde o Jellyfin as coloca.
             if (document.documentElement.classList.contains("pf-modern-on")) try {
-                var pgs = document.querySelectorAll('.mainAnimatedPage[id^="je-"]:not(.hide), #je-recommendations-category-page:not(.hide)');
-                for (var i = 0; i < pgs.length; i++) { if (pgs[i].parentNode !== document.body) document.body.appendChild(pgs[i]); }
+                // Fork ParticularFlix 4.0.0.18: consulta por classe e id em vez de varrer a pagina 4 vezes por segundo.
+                var all = document.getElementsByClassName("mainAnimatedPage");
+                var pgs = [];
+                for (var i = 0; i < all.length; i++) { if (all[i].id.indexOf("je-") === 0) pgs.push(all[i]); }
+                var cat = document.getElementById("je-recommendations-category-page");
+                if (cat && pgs.indexOf(cat) < 0) pgs.push(cat);
+                for (var j = 0; j < pgs.length; j++) {
+                    if (!pgs[j].classList.contains("hide") && pgs[j].parentNode !== document.body) document.body.appendChild(pgs[j]);
+                }
             } catch (e) {}
         }, 250);
         // Sincrono (antes da pintura): se o React recriar o cabecalho, a nossa marca volta no mesmo quadro, sem piscar.

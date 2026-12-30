@@ -1278,9 +1278,16 @@ const USER_ONLY_KEYS = [
 export function applyRawConfig(config) {
   if (!config || typeof config !== 'object') return;
 
+  // Fork ParticularFlix 4.0.0.18: o backup do cache de listas tambem e um .json; carregado aqui, o cache inteiro virava
+  // "configuracao" e passava a viajar em cada carga. Quem chama mostra "arquivo de backup invalido".
+  if (config.format === 'jms-scoped-cache-backup' || (config.cacheType && config.backupVersion)) {
+    throw new Error('This file is a list cache backup, not a settings backup.');
+  }
+
   Object.entries(config).forEach(([key, value]) => {
     try {
       if (key === 'settings.allowedTabs.v1') return;
+      if (key === 'languageLabels') return; // textos do idioma: o backup leva junto, mas nao sao preferencia
       if (key === 'gradientOverlayImageType') {
         localStorage.removeItem(key);
         return;

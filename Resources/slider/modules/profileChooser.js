@@ -60,11 +60,11 @@ const NATIVE_HEADER_USER_SELECTOR = ".headerUserButtonRound, .headerUserButton, 
 const NATIVE_HEADER_USER_MARKER = "data-jfpc-hidden-native-user-btn";
 const MUI_USER_MENU_TRIGGER_SELECTOR = '[aria-controls="app-user-menu"]';
 
-function hideLegacyHeaderUserButtons(root = document) {
+function hideLegacyHeaderUserButtons(root = document, { deep = true } = {}) {
   const nodes = [];
   try {
     if (root?.nodeType === 1 && root.matches?.(NATIVE_HEADER_USER_SELECTOR)) nodes.push(root);
-    if (root?.querySelectorAll) {
+    if (deep && (root?.nodeType === 9 || root?.firstElementChild)) {
       root.querySelectorAll(NATIVE_HEADER_USER_SELECTOR).forEach((el) => nodes.push(el));
     }
   } catch {}
@@ -101,7 +101,9 @@ function ensureLegacyHeaderUserButtonHidden() {
   headerHideMo = new MutationObserver((mutations) => {
     for (const mut of mutations) {
       if (mut.type === "attributes") {
-        hideLegacyHeaderUserButtons(mut.target);
+        // Fork ParticularFlix 4.0.0.18: a classe trocada so pode afetar o proprio elemento. Antes cada troca de
+        // classe em qualquer lugar da pagina varria a subarvore inteira dele.
+        hideLegacyHeaderUserButtons(mut.target, { deep: false });
         continue;
       }
       for (const node of mut.addedNodes || []) {

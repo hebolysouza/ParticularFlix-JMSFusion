@@ -50,7 +50,13 @@ const tmdbStudioLogoFileCache = new Map();
 
 function getTokenSafe() {
   try {
-    return window.ApiClient?.accessToken?.() || window.ApiClient?._accessToken || "";
+    const live = window.ApiClient?.accessToken?.() || window.ApiClient?._accessToken || "";
+    if (live) return live;
+  } catch {}
+  // Fork ParticularFlix 4.0.0.18: no comeco da carga o ApiClient ainda nao tem o token e a consulta saia sem login (401).
+  try {
+    const servers = JSON.parse(localStorage.getItem("jellyfin_credentials") || "{}")?.Servers;
+    return String((Array.isArray(servers) ? servers.find((s) => s?.AccessToken) : null)?.AccessToken || "");
   } catch {
     return "";
   }

@@ -73,6 +73,8 @@ let observedContainer = null;
 let lastKnownContainer = null; // ultimo container valido (para a foto das esteiras ao sair da home)
 let rafId = 0;
 let burstTimers = [];
+let soonTimer = 0;
+const DEEP_CHANGE_DELAY_MS = 250;
 
 function readOptions() {
   let cfg = {};
@@ -166,6 +168,23 @@ function scheduleApply() {
   });
 }
 
+// Fork ParticularFlix 4.0.0.18: cartao que entra numa fileira nao muda a ordem das fileiras. So o titulo que chega
+// depois interessa, entao a mudanca profunda reaplica no maximo a cada 250 ms (antes, a cada quadro da carga).
+function scheduleApplySoon() {
+  if (soonTimer || rafId) return;
+  soonTimer = window.setTimeout(() => {
+    soonTimer = 0;
+    scheduleApply();
+  }, DEEP_CHANGE_DELAY_MS);
+}
+
+function hasSnapshotPlaceholder(container) {
+  for (const child of container.children) {
+    if (child.classList.contains("jms-home-snapshot")) return true;
+  }
+  return false;
+}
+
 function scheduleBurst() {
   for (const t of burstTimers) clearTimeout(t);
   burstTimers = [0, 120, 400, 900, 1800, 3500].map((delay) =>
@@ -174,6 +193,8 @@ function scheduleBurst() {
 }
 
 function bindToCurrentContainer() {
+  // Caminho comum: o container conhecido continua na pagina visivel.
+  if (observedContainer?.isConnected && observedContainer.closest("#indexPage:not(.hide), #homePage:not(.hide)")) return;
   const container = getContainer();
   if (container === observedContainer) return;
   try { observer?.disconnect(); } catch {}
@@ -184,14 +205,24 @@ function bindToCurrentContainer() {
   // Fork ParticularFlix: o slider troca class/style de dezenas de elementos profundos por segundo.
   // A ordem so depende dos filhos diretos do container; atributos mais fundos nao precisam reaplicar.
   observer = new MutationObserver((records) => {
+    let deep = false;
     for (const r of records) {
-      if (r.type !== "attributes") { scheduleApply(); return; }
       const t = r.target;
+      if (r.type !== "attributes") {
+        // Fileira nova entra direto no container (ou num bloco que e filho direto dele).
+        if (t === container || t.parentElement === container) { scheduleApply(); return; }
+        deep = true;
+        continue;
+      }
       if (t === container || t.parentElement === container || r.attributeName === "data-managed-section-key") {
         scheduleApply();
         return;
       }
     }
+    if (!deep) return;
+    // Com a foto das fileiras na tela, a troca pela fileira real continua imediata.
+    if (hasSnapshotPlaceholder(container)) scheduleApply();
+    else scheduleApplySoon();
   });
   observer.observe(container, {
     childList: true,

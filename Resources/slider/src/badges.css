@@ -143,3 +143,11 @@ html[data-badge-style] .monwui-meta-container :is(.monwui-status-container,.monw
 /* heart and star: outline layer in a soft tone, filled layer in the full tone */
 html[data-badge-style] .monwui-meta-container .monwui-rating-container>[data-tone] :is(.monwui-match-rating,.monwui-star-rating)>i{color:rgba(var(--tone-rgb),.7)!important}
 html[data-badge-style] .monwui-meta-container .monwui-rating-container>[data-tone] :is(.monwui-heart-filled,.monwui-star-filled) i{color:rgb(var(--tone-rgb))!important}
+
+/* 4.0.0.18: on phones and tablets the frosted glass of the badges stays only on the front card and its neighbours.
+   With ~60 cards there were ~850 blurred elements, nearly all on cards off screen, each one a layer of its own on the
+   iPhone (the Home page ran out of memory and reloaded). Nothing visible changes. */
+@media (hover: none) and (pointer: coarse) {
+  #monwui-slides-container .monwui-slide:not(.active):not(.peak-neighbor),
+  #monwui-slides-container .monwui-slide:not(.active):not(.peak-neighbor) *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+}

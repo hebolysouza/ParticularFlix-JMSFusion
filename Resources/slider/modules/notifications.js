@@ -1062,16 +1062,19 @@ document.addEventListener(
 export function forcejfNotifBtnPointerEvents() {
    let rafId = 0;
    const apply = () => {
-     document.querySelectorAll('html .skinHeader').forEach(el => {
-       el.style.setProperty('pointer-events', 'all', 'important');
-     });
+     // Fork ParticularFlix 4.0.0.18: roda depois de qualquer mudanca na pagina; so escreve o que esta diferente.
+     const force = (el, prop, value) => {
+       if (el.style.getPropertyValue(prop) === value && el.style.getPropertyPriority(prop) === 'important') return;
+       el.style.setProperty(prop, value, 'important');
+     };
+     for (const el of document.getElementsByClassName('skinHeader')) force(el, 'pointer-events', 'all');
 
-     const jfNotifBtnToggle = document.querySelector('#jfNotifBtn');
+     const jfNotifBtnToggle = document.getElementById('jfNotifBtn');
      if (jfNotifBtnToggle) {
-      jfNotifBtnToggle.style.setProperty('display', 'inline-flex', 'important');
-      jfNotifBtnToggle.style.setProperty('pointer-events', 'all', 'important');
-      jfNotifBtnToggle.style.removeProperty('text-shadow');
-      jfNotifBtnToggle.style.removeProperty('color');
+      force(jfNotifBtnToggle, 'display', 'inline-flex');
+      force(jfNotifBtnToggle, 'pointer-events', 'all');
+      if (jfNotifBtnToggle.style.getPropertyValue('text-shadow')) jfNotifBtnToggle.style.removeProperty('text-shadow');
+      if (jfNotifBtnToggle.style.getPropertyValue('color')) jfNotifBtnToggle.style.removeProperty('color');
      }
    };
 

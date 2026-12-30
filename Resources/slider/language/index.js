@@ -1,13 +1,14 @@
-import { languageLabels as turLabels } from './tur.js';
 import { languageLabels as engLabels } from './eng.js';
 
 export const AUTO_LANGUAGE_CHANGE_EVENT = 'jms:auto-language-changed';
 
+// Fork ParticularFlix 4.0.0.18: o turco (128 KB) era baixado e lido por todo mundo. Agora entra sob demanda como os
+// outros idiomas; so o ingles, que e o reserva, vem sempre.
 const LABEL_CACHE = {
-  tur: turLabels,
   eng: engLabels
 };
 const LABEL_LOADERS = {
+  tur: () => import('./tur.js'),
   deu: () => import('./deu.js'),
   fre: () => import('./fre.js'),
   rus: () => import('./rus.js'),

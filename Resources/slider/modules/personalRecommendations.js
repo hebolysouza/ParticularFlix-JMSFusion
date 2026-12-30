@@ -3692,6 +3692,7 @@ export function setupScroller(row) {
   const maxScrollLeft = () => Math.max(0, row.scrollWidth - row.clientWidth);
 
   let _rafToken = null;
+  let _knownScrollable = false;
   let _animCleanupTimer = 0;
   let _animHardStopTimer = 0;
 
@@ -3826,24 +3827,18 @@ export function setupScroller(row) {
     ensureScrollerButtons();
     const atStart = left <= SNAP_EPSILON;
     const atEnd = left >= max - SNAP_EPSILON;
-    if (btnL) {
-      btnL.setAttribute("aria-disabled", "false");
-      btnL.disabled = false;
-      if (atStart) {
-        btnL.dataset.wrapTarget = "end";
-      } else {
-        delete btnL.dataset.wrapTarget;
-      }
-    }
-    if (btnR) {
-      btnR.setAttribute("aria-disabled", "false");
-      btnR.disabled = false;
-      if (atEnd) {
-        btnR.dataset.wrapTarget = "start";
-      } else {
-        delete btnR.dataset.wrapTarget;
-      }
-    }
+    syncWrapButton(btnL, atStart ? "end" : "");
+    syncWrapButton(btnR, atEnd ? "start" : "");
+  };
+
+  // Fork ParticularFlix 4.0.0.18: so escreve o que mudou (cada escrita acordava os observadores da pagina).
+  const syncWrapButton = (btn, wrapTarget) => {
+    if (!btn) return;
+    if (btn.getAttribute("aria-disabled") !== "false") btn.setAttribute("aria-disabled", "false");
+    if (btn.disabled) btn.disabled = false;
+    if ((btn.dataset.wrapTarget || "") === wrapTarget) return;
+    if (wrapTarget) btn.dataset.wrapTarget = wrapTarget;
+    else delete btn.dataset.wrapTarget;
   };
 
   const scheduleUpdate = () => {
@@ -3853,6 +3848,7 @@ export function setupScroller(row) {
       _rafToken = null;
       if (!row.isConnected) return;
       const scrollable = canScroll();
+      _knownScrollable = scrollable;
       const max = scrollable ? maxScrollLeft() : 0;
       const left = row.scrollLeft;
       mutate(() => applyButtonState(scrollable, max, left));
@@ -3874,7 +3870,9 @@ export function setupScroller(row) {
   const mo = new MutationObserver(() => scheduleUpdateSoon());
   mo.observe(row, { childList: true });
 
-  const onLoadCapture = () => scheduleUpdateSoon();
+  // Fork ParticularFlix 4.0.0.18: imagem que carrega so pode fazer a fileira passar a rolar. Se ela ja rola, medir de
+  // novo a cada poster nao muda nada.
+  const onLoadCapture = () => { if (!_knownScrollable) scheduleUpdateSoon(); };
   row.addEventListener("load", onLoadCapture, true);
 
   const onWheel = (e) => {

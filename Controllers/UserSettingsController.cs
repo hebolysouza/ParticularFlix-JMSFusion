@@ -107,7 +107,21 @@ namespace Jellyfin.Plugin.JMSFusion.Controllers
             "jms:lastPlayNowDebug",
             "jms_backdrop_index",
             "userTopGenresCache",
-            "userTopGenres_v2"
+            "userTopGenres_v2",
+            // Fork ParticularFlix 4.0.0.18: mesma lista do storagePreload.js (dados derivados ou do aparelho).
+            "languageLabels",
+            "backdropUrls",
+            "_deviceId2",
+            "JMS_UPT_LAST_CHECK",
+            "data",
+            "metadata",
+            "scope",
+            "title",
+            "format",
+            "exportedAt",
+            "backupVersion",
+            "cacheKey",
+            "cacheType"
         };
 
         private static readonly string[] DeniedSnapshotPrefixes =
@@ -121,14 +135,25 @@ namespace Jellyfin.Plugin.JMSFusion.Controllers
             "jms:last",
             "jms_indexer_",
             "studioHub_",
-            "avatar-"
+            "avatar-",
+            "jms:recentRows:",
+            "jf_profileChooser_"
         };
+
+        // Copia do usuario que o jellyfin-web guarda ("user-<id>-<servidor>").
+        private static bool IsCachedUserKey(string key)
+            => key.Length == 70
+                && key.StartsWith("user-", StringComparison.OrdinalIgnoreCase)
+                && key[37] == '-'
+                && Guid.TryParseExact(key.Substring(5, 32), "N", out _)
+                && Guid.TryParseExact(key.Substring(38, 32), "N", out _);
 
         private static bool ShouldPersistSnapshotKey(string? key)
         {
             var normalized = (key ?? string.Empty).Trim();
             if (string.IsNullOrWhiteSpace(normalized)) return false;
             if (DeniedSnapshotKeys.Contains(normalized)) return false;
+            if (IsCachedUserKey(normalized)) return false;
 
             foreach (var prefix in DeniedSnapshotPrefixes)
             {
@@ -200,8 +225,49 @@ namespace Jellyfin.Plugin.JMSFusion.Controllers
             }
         }
 
+        // Fork ParticularFlix 4.0.0.18: os snapshots gravados carregavam caches e textos de idioma (ate ~700 KB cada),
+        // relidos e reescritos no XML a cada gravacao. Limpa uma vez por partida do servidor; so sai o que ja nao
+        // pode ser gravado (DeniedSnapshotKeys), nenhuma preferencia. JSON ilegivel fica como esta.
+        private static int _snapshotsCompacted;
+
+        private static string CompactSnapshotJson(string? json, ref bool changed)
+        {
+            var original = json ?? string.Empty;
+            if (original.Length < 3) return original;
+
+            var clean = SanitizeSnapshotJson(original);
+            if (clean.Length >= original.Length || CountKeys(clean) == 0) return original;
+
+            changed = true;
+            return clean;
+        }
+
+        private static void CompactStoredSnapshots(JMSFusionConfiguration cfg, JMSFusionPlugin plugin)
+        {
+            if (System.Threading.Interlocked.Exchange(ref _snapshotsCompacted, 1) != 0) return;
+
+            lock (ConfigGate)
+            {
+                var changed = false;
+                cfg.GlobalUserSettingsJson = CompactSnapshotJson(cfg.GlobalUserSettingsJson, ref changed);
+                cfg.GlobalUserSettingsJsonDesktop = CompactSnapshotJson(cfg.GlobalUserSettingsJsonDesktop, ref changed);
+                cfg.GlobalUserSettingsJsonMobile = CompactSnapshotJson(cfg.GlobalUserSettingsJsonMobile, ref changed);
+                cfg.GlobalUserSettingsPreviousJsonDesktop = CompactSnapshotJson(cfg.GlobalUserSettingsPreviousJsonDesktop, ref changed);
+                cfg.GlobalUserSettingsPreviousJsonMobile = CompactSnapshotJson(cfg.GlobalUserSettingsPreviousJsonMobile, ref changed);
+                foreach (var entry in cfg.UserSettingsSnapshots ?? new())
+                {
+                    if (entry is null) continue;
+                    entry.Json = CompactSnapshotJson(entry.Json, ref changed);
+                }
+
+                if (changed) plugin.UpdateConfiguration(cfg);
+            }
+        }
+
         private static void EnsureMigrated(JMSFusionConfiguration cfg, JMSFusionPlugin plugin)
         {
+            CompactStoredSnapshots(cfg, plugin);
+
             var legacy = cfg.GlobalUserSettingsJson;
             var legacyHas = !string.IsNullOrWhiteSpace(legacy) && legacy != "{}";
 
@@ -444,7 +510,8 @@ namespace Jellyfin.Plugin.JMSFusion.Controllers
                 var userId = requestUserId.ToString("D");
                 var existing = FindEntry(cfg, userId, prof);
                 var baselineJson = existing?.Json ?? GlobalJson(cfg, prof);
-                var baselineKeys = CountKeys(baselineJson);
+                // Conta so as chaves que ainda podem ser gravadas, para a trava de queda nao confundir limpeza com perda.
+                var baselineKeys = CountKeys(SanitizeSnapshotJson(baselineJson));
                 var baselineRev = existing?.Revision ?? GlobalRev(cfg, prof);
 
                 if (req.Loaded != true)

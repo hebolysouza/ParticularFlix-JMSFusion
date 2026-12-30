@@ -185,7 +185,14 @@ function escapeHtml(value) {
 function isSearchRoute() {
   const hash = String(window.location.hash || "").toLowerCase();
   const path = String(window.location.pathname || "").toLowerCase();
-  return hash.includes("search") || path.includes("search") || !!document.querySelector("#searchPage:not(.hide), .searchPage:not(.hide)");
+  if (hash.includes("search") || path.includes("search")) return true;
+  // Fork ParticularFlix 4.0.0.18: consulta por id e classe (indices do navegador), chamada a cada mudanca da pagina.
+  const byId = document.getElementById("searchPage");
+  if (byId && !byId.classList.contains("hide")) return true;
+  for (const el of document.getElementsByClassName("searchPage")) {
+    if (!el.classList.contains("hide")) return true;
+  }
+  return false;
 }
 
 function removeBridge() {
@@ -310,6 +317,8 @@ async function scan() {
 }
 
 function scheduleScan() {
+  // Fora da busca e sem o bloco na tela nao ha nada a fazer: nem agenda.
+  if (!isSearchRoute() && !document.getElementById(BRIDGE_ID)) return;
   clearTimeout(scheduleScan.timer);
   scheduleScan.timer = setTimeout(() => scan().catch(() => {}), 220);
 }

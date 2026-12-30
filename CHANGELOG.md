@@ -5,6 +5,31 @@ The upstream project by G-grbz was archived on 2026-08-19; this fork keeps it wo
 fixes bugs, closes a security hole and makes the home page lighter. License: GPL-3.0, credits to the
 original authors (G-grbz and contributors) are kept.
 
+## 4.0.0.18 (fork build, Jellyfin 12)
+
+Performance release: less to download, less to parse and less work in the browser on every Home page load, on desktop and phones. No feature was removed and the number of slider cards is the same. Same requirements as 4.0.0.17 (Jellyfin 12.x, net10.0); settings are kept.
+
+### Performance
+- **Slider backgrounds on demand**: every slide created downloaded and decoded its full-size background, including dozens of cards that were never shown. Only the first cards are fetched up front now; the next ones are fetched ahead on every card change, over the thumbnail that is already there.
+- **Lighter saved settings**: the settings saved on the server also carried caches, language texts and leftovers of a list-cache backup imported by mistake, up to hundreds of KB downloaded on every page load and written back on every change. They are no longer synchronized, and the saved copies are cleaned once when the server starts. No preference is removed.
+- **Lighter configuration response**: `/JMSFusion/config` sent administrators the whole plugin configuration on every page load (saved layouts of all users, lists, requests, audit trail). It now sends only what the pages read.
+- **Less work while the Home page loads**: the observers that follow the page no longer search the whole page on every change (Home row order, recovery of missing rows, profile button, search bridge, subtitle customizer, notifications button), row arrows are written only when they change, and posters that finish loading no longer trigger a new measurement of a row that already scrolls.
+- **External fonts no longer hold back the slider**: the Google Fonts imports sat inside five stylesheets, and a stylesheet is only applied after its imports finish. They now live in their own file. A duplicated Roboto Condensed request was removed.
+- **Turkish texts on demand**: they were downloaded by everyone; now they load like the other languages.
+- **Frosted glass on phones and tablets**: the blur of the badges stays only on the front card and its neighbors, and two blurs behind fully opaque backgrounds were removed. Nothing visible changes.
+
+### Fixes
+- **Pause screen**: videos that appeared between two page updates could be missed and were only picked up later by the fallback check.
+- **Studio hub visibility**: the first request of the page could go out without the session token and fail with 401.
+- **One device per browser**: the Jellyfin device id was part of the synchronized settings, so different browsers of the same user could identify themselves as the same device.
+- **Settings import**: a list-cache backup file is now refused by the settings import instead of being saved as settings.
+
+### Security
+- **Audit trail**: the configuration returned to regular users no longer includes the settings audit trail (user names, addresses and browsers), and the parental PIN hash is no longer sent to any browser by `/JMSFusion/config`.
+
+### Header (`extras/particularflix-modern-header.js`, JMS `custom` folder)
+- The toolbar is measured at most once per frame instead of on every page change, and the periodic check rests while the tab is hidden.
+
 ## 4.0.0.17 (fork build, Jellyfin 12)
 
 Phones and header release: no more flashing slider cards on phones, a usable settings panel on phones, the same slider cards as the desktop, and library tab fixes. Rolls up the unpublished builds 4.0.0.14 to 4.0.0.16. Same requirements as 4.0.0.13 (Jellyfin 12.x, net10.0); settings are kept.

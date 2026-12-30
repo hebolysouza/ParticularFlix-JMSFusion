@@ -2292,10 +2292,14 @@ function setSubtitleDialogOpenState(isOpen) {
 }
 
 function isPlaybackScreenActive() {
-  const hasControls = !!document.querySelector(".videoOsdBottom.videoOsdBottom-maincontrols .buttons");
-  const hasPlayerContainer = !!document.querySelector(".videoPlayerContainer");
-  const hasPlayerVideo = !!document.querySelector(".videoPlayerContainer video.htmlvideoplayer, .videoPlayerContainer video");
-  return hasControls || (hasPlayerContainer && hasPlayerVideo);
+  // Fork ParticularFlix 4.0.0.18: mesma resposta, consultando por classe; roda a cada mudanca da pagina.
+  for (const player of document.getElementsByClassName("videoPlayerContainer")) {
+    if (player.getElementsByTagName("video").length) return true;
+  }
+  for (const osd of document.getElementsByClassName("videoOsdBottom-maincontrols")) {
+    if (osd.classList.contains("videoOsdBottom") && osd.getElementsByClassName("buttons").length) return true;
+  }
+  return false;
 }
 
 function createDialog(settings, onUpdate, onReset, onClosed) {

@@ -57,7 +57,7 @@ public class ConfigController : ControllerBase
         Response.Headers["Pragma"] = "no-cache";
         Response.Headers["Expires"] = "0";
         var level = RequestAuth.GetLevel(HttpContext, _users);
-        return Ok(new { rev = cfg.GlobalUserSettingsRevision, cfg = RequestAuth.Redact(cfg, level) });
+        return Ok(new { rev = cfg.GlobalUserSettingsRevision, cfg = RequestAuth.ForBrowser(cfg, level) });
     }
 
     [HttpPost]
@@ -85,7 +85,7 @@ public class ConfigController : ControllerBase
             cfg.GlobalUserSettingsRevision = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             plugin.UpdateConfiguration(cfg);
             Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0";
-            return Ok(new { ok = true, saved = true, rev = cfg.GlobalUserSettingsRevision, cfg = RequestAuth.Redact(cfg, level) });
+            return Ok(new { ok = true, saved = true, rev = cfg.GlobalUserSettingsRevision, cfg = RequestAuth.ForBrowser(cfg, level) });
         }
         if (incoming.AllowScriptExecution.HasValue)    cfg.AllowScriptExecution    = incoming.AllowScriptExecution.Value;
         if (incoming.EnableTrailerDownloader.HasValue) cfg.EnableTrailerDownloader = incoming.EnableTrailerDownloader.Value;
@@ -141,7 +141,7 @@ public class ConfigController : ControllerBase
         Response.Headers["Pragma"] = "no-cache";
         Response.Headers["Expires"] = "0";
 
-        return Ok(new { ok = true, saved = true, rev = cfg.GlobalUserSettingsRevision, cfg });
+        return Ok(new { ok = true, saved = true, rev = cfg.GlobalUserSettingsRevision, cfg = RequestAuth.ForBrowser(cfg, level) });
     }
 
     private static bool HasNonRadioChanges(ConfigUpdateDto dto)

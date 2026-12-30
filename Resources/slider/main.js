@@ -262,16 +262,17 @@ function mutationsTouchSelectors(mutations, selectors = "") {
   const selectorText = Array.isArray(selectors) ? selectors.join(",") : String(selectors || "");
   if (!Array.isArray(mutations) || !selectorText) return false;
 
+  // Fork ParticularFlix 4.0.0.18: do alvo da mutacao so interessa ele mesmo. Procurar na subarvore dele varria a
+  // home inteira a cada cartao que entrava e respondia "sim" quase sempre; o que chegou ou saiu esta nas listas.
   for (const mutation of mutations) {
-    if (nodeTouchesSelectors(mutation.target, selectorText)) return true;
-
-    const addedNodes = Array.from(mutation.addedNodes || []);
-    for (const node of addedNodes) {
+    const target = mutation.target;
+    try {
+      if (isElementNode(target) && target.matches(selectorText)) return true;
+    } catch {}
+    for (const node of mutation.addedNodes) {
       if (nodeTouchesSelectors(node, selectorText)) return true;
     }
-
-    const removedNodes = Array.from(mutation.removedNodes || []);
-    for (const node of removedNodes) {
+    for (const node of mutation.removedNodes) {
       if (nodeTouchesSelectors(node, selectorText)) return true;
     }
   }
@@ -2116,6 +2117,30 @@ function hasRenderableDom(selector) {
   }
 }
 
+// Fork ParticularFlix 4.0.0.18: acha primeiro as fileiras (poucas) e so depois procura cartao dentro delas. O seletor
+// unico combinava ~40 alternativas com [id^=...] contra todos os elementos da pagina, varias vezes por carga.
+function hasRenderableInside(shellSelector, contentSelector) {
+  try {
+    for (const shell of document.querySelectorAll(shellSelector)) {
+      if (shell.querySelector(contentSelector)) return true;
+    }
+  } catch {}
+  return false;
+}
+
+const RENDERABLE_CARD_SELECTOR = ".personal-recs-card:not(.skeleton), .no-recommendations";
+const RENDERABLE_CARD_OR_HERO_SELECTOR = `${RENDERABLE_CARD_SELECTOR}, .dir-row-hero`;
+const RECENT_TOP_ROW_SHELLS = [
+  '[id^="top10-series-rows--"]', "#top10-series-rows .recent-row-section",
+  '[id^="top10-movie-rows--"]', "#top10-movie-rows .recent-row-section",
+  '[id^="tmdb-top-movie-rows--"]', "#tmdb-top-movie-rows .recent-row-section"
+].join(", ");
+const RECENT_ROW_SHELLS = [
+  '[id^="recent-rows--"]', "#recent-rows .recent-row-section",
+  '[id^="continue-rows--"]', "#continue-rows .recent-row-section",
+  '[id^="nextup-rows--"]', "#nextup-rows .recent-row-section"
+].join(", ");
+
 function hasRenderablePersonalRecommendationUi(cfg = getMainConfig()) {
   const homeSectionsConfig = getHomeSectionsRuntimeConfig(cfg);
   const personalOk =
@@ -2138,15 +2163,15 @@ function hasRenderablePersonalRecommendationUi(cfg = getMainConfig()) {
 
 function hasRenderableRecentRowsUi(cfg = getMainConfig()) {
   if (!shouldRenderRecentRowsUi(cfg)) return true;
-  return hasRenderableDom(
-    "[id^=\"top10-series-rows--\"] .personal-recs-card:not(.skeleton), [id^=\"top10-series-rows--\"] .no-recommendations, #top10-series-rows .recent-row-section .personal-recs-card:not(.skeleton), #top10-series-rows .recent-row-section .no-recommendations, [id^=\"top10-movie-rows--\"] .personal-recs-card:not(.skeleton), [id^=\"top10-movie-rows--\"] .no-recommendations, #top10-movie-rows .recent-row-section .personal-recs-card:not(.skeleton), #top10-movie-rows .recent-row-section .no-recommendations, [id^=\"tmdb-top-movie-rows--\"] .personal-recs-card:not(.skeleton), [id^=\"tmdb-top-movie-rows--\"] .no-recommendations, #tmdb-top-movie-rows .recent-row-section .personal-recs-card:not(.skeleton), #tmdb-top-movie-rows .recent-row-section .no-recommendations, [id^=\"recent-rows--\"] .personal-recs-card:not(.skeleton), [id^=\"recent-rows--\"] .no-recommendations, [id^=\"recent-rows--\"] .dir-row-hero, #recent-rows .recent-row-section .personal-recs-card:not(.skeleton), #recent-rows .recent-row-section .no-recommendations, #recent-rows .recent-row-section .dir-row-hero, [id^=\"continue-rows--\"] .personal-recs-card:not(.skeleton), [id^=\"continue-rows--\"] .no-recommendations, [id^=\"continue-rows--\"] .dir-row-hero, #continue-rows .recent-row-section .personal-recs-card:not(.skeleton), #continue-rows .recent-row-section .no-recommendations, #continue-rows .recent-row-section .dir-row-hero, [id^=\"nextup-rows--\"] .personal-recs-card:not(.skeleton), [id^=\"nextup-rows--\"] .no-recommendations, [id^=\"nextup-rows--\"] .dir-row-hero, #nextup-rows .recent-row-section .personal-recs-card:not(.skeleton), #nextup-rows .recent-row-section .no-recommendations, #nextup-rows .recent-row-section .dir-row-hero"
-  );
+  return hasRenderableInside(RECENT_ROW_SHELLS, RENDERABLE_CARD_OR_HERO_SELECTOR) ||
+    hasRenderableInside(RECENT_TOP_ROW_SHELLS, RENDERABLE_CARD_SELECTOR);
 }
 
 function hasRenderableDirectorRowsUi(cfg = getMainConfig()) {
   if (!shouldRenderDirectorRowsUi(cfg)) return true;
-  return hasRenderableDom(
-    "[id^=\"director-rows--\"] .personal-recs-card:not(.skeleton), [id^=\"director-rows--\"] .no-recommendations, [id^=\"director-rows--\"] .dir-row-hero, #director-rows .dir-row-section .personal-recs-card:not(.skeleton), #director-rows .dir-row-section .no-recommendations, #director-rows .dir-row-section .dir-row-hero"
+  return hasRenderableInside(
+    '[id^="director-rows--"], #director-rows .dir-row-section',
+    RENDERABLE_CARD_OR_HERO_SELECTOR
   );
 }
 
@@ -2166,9 +2191,12 @@ function getManagedHomeSectionStatus(cfg = getMainConfig()) {
   };
 }
 
+function isManagedHomeSectionStatusComplete(status) {
+  return !!(status.studio && status.personal && status.recent && status.director);
+}
+
 function needsManagedHomeSectionRecovery(cfg = getMainConfig()) {
-  const status = getManagedHomeSectionStatus(cfg);
-  return !(status.studio && status.personal && status.recent && status.director);
+  return !isManagedHomeSectionStatusComplete(getManagedHomeSectionStatus(cfg));
 }
 
 function getManagedHomeSectionDebugSnapshot(cfg = getMainConfig()) {
@@ -2242,7 +2270,7 @@ async function runManagedHomeSectionRecovery({
     eagerStudioHubs,
     statusBefore,
   });
-  if (!needsManagedHomeSectionRecovery(cfg)) {
+  if (isManagedHomeSectionStatusComplete(statusBefore)) {
     homeSectionLog("managedRecovery:skip:already-rendered", {
       seq,
       statusBefore,
@@ -2266,7 +2294,7 @@ async function runManagedHomeSectionRecovery({
   ]);
 
   const statusAfter = getManagedHomeSectionStatus(cfg);
-  const ok = !needsManagedHomeSectionRecovery(cfg);
+  const ok = isManagedHomeSectionStatusComplete(statusAfter);
   homeSectionLog("managedRecovery:complete", {
     seq,
     ok,
@@ -3327,6 +3355,8 @@ function whenFirstSlideReadyOrTimeout(cb, timeoutMs = 7000) {
     const sliderCssEnabled = isSliderCssActive(cfg);
 
     syncCSS('/slider/src/fontawesome/all.min.css', 'jms-css-fontawesome', true);
+    // Fork ParticularFlix 4.0.0.18: fontes externas a parte; antes seguravam a folha do slider ate o Google responder.
+    syncCSS('/slider/src/fonts.css', 'jms-css-fonts', true);
     D.getElementById('jms-css-notifications')?.remove();
     syncCSS(getPauseOverlayCssHref(cfg), 'jms-css-pause', pauseFeatureCssEnabled);
     syncCSS('/slider/src/personalRecommendations.css', 'jms-css-recs', recommendationCssEnabled);

@@ -56,14 +56,8 @@ namespace Jellyfin.Plugin.JMSFusion.Controllers
             return isAdmin ? Level.Admin : Level.User;
         }
 
-        // Devolve uma copia da configuracao sem os segredos. A original nunca e alterada.
-        internal static JMSFusionConfiguration Redact(JMSFusionConfiguration source, Level level)
+        private static JMSFusionConfiguration ShallowCopy(JMSFusionConfiguration source)
         {
-            if (level == Level.Admin)
-            {
-                return source;
-            }
-
             var copy = new JMSFusionConfiguration();
             foreach (var prop in typeof(JMSFusionConfiguration).GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
@@ -80,6 +74,49 @@ namespace Jellyfin.Plugin.JMSFusion.Controllers
                 {
                 }
             }
+
+            return copy;
+        }
+
+        // Fork ParticularFlix 4.0.0.18: versao enxuta para as telas da home, do player e dos ajustes
+        // (/JMSFusion/config). O administrador recebia a configuracao inteira a cada carga: layouts salvos de todos
+        // os usuarios, listas, pedidos, trilha de auditoria e o hash do PIN. Nenhuma tela le estes campos por esta
+        // rota; cada recurso tem a sua. A original nunca e alterada.
+        internal static JMSFusionConfiguration ForBrowser(JMSFusionConfiguration source, Level level)
+        {
+            var copy = Redact(source, level);
+            if (ReferenceEquals(copy, source))
+            {
+                copy = ShallowCopy(source);
+            }
+
+            copy.GlobalUserSettingsJson = "{}";
+            copy.GlobalUserSettingsJsonDesktop = "{}";
+            copy.GlobalUserSettingsJsonMobile = "{}";
+            copy.GlobalUserSettingsPreviousJsonDesktop = string.Empty;
+            copy.GlobalUserSettingsPreviousJsonMobile = string.Empty;
+            copy.UserSettingsSnapshots = new();
+            copy.UserSettingsAudit = new();
+            copy.WatchlistEntries = new();
+            copy.WatchlistShares = new();
+            copy.WatchlistHistoryEntries = new();
+            copy.ItemComments = new();
+            copy.SerrRequests = new();
+            copy.AccessCacheGenerations = new();
+            copy.ParentalPinHash = null;
+            copy.ParentalPinSalt = null;
+            return copy;
+        }
+
+        // Devolve uma copia da configuracao sem os segredos. A original nunca e alterada.
+        internal static JMSFusionConfiguration Redact(JMSFusionConfiguration source, Level level)
+        {
+            if (level == Level.Admin)
+            {
+                return source;
+            }
+
+            var copy = ShallowCopy(source);
 
             copy.JFApiKey = string.Empty;
             copy.SerrApiKey = string.Empty;
@@ -103,6 +140,8 @@ namespace Jellyfin.Plugin.JMSFusion.Controllers
             copy.SerrRequests = new();
             copy.ParentalPinRules = new();
             copy.UserSettingsSnapshots = new();
+            // 4.0.0.18: a trilha de auditoria (nomes, IPs e navegadores) tambem e so do administrador.
+            copy.UserSettingsAudit = new();
             copy.AccessCacheGenerations = new();
             copy.GlobalUserSettingsPreviousJsonDesktop = string.Empty;
             copy.GlobalUserSettingsPreviousJsonMobile = string.Empty;
