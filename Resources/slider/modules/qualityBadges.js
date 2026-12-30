@@ -484,8 +484,12 @@ async function flushBulkFetchQueue() {
       const ids = Array.from(pendingBulkIds).slice(0, BULK_FETCH_BATCH_SIZE);
       ids.forEach(id => pendingBulkIds.delete(id));
 
+      // Fork ParticularFlix 4.0.0.18: item que o lote trouxe sem qualidade (serie, colecao) nao tem video proprio.
+      // Ele era pedido de novo, um por um e em fila, atrasando os selos dos seguintes. So quem faltou no lote e repetido.
+      let bulkFound = null;
       try {
         const { found } = await fetchItemsBulk(ids, ["Type", "MediaStreams"]);
+        bulkFound = found || null;
         primeQualityFromItems(Array.from(found?.values?.() || []));
       } catch {}
 
@@ -495,7 +499,7 @@ async function flushBulkFetchQueue() {
           snapshotMap?.get(itemId) ||
           await getCachedQuality(itemId);
 
-        if (!quality) {
+        if (!quality && !bulkFound?.has?.(itemId)) {
           const entry = inflightById.get(itemId);
           const ctrl = new AbortController();
           if (entry) entry.ctrl = ctrl;

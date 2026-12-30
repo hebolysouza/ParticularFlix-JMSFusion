@@ -1419,7 +1419,7 @@ async function renderResume() {
     }
 
     const data = await makeApiRequest(
-      `/Users/${encodeURIComponent(userId)}/Items?Filters=IsResumable&MediaTypes=Video&Recursive=true&EnableUserData=true&Fields=${encodeURIComponent("UserData,RunTimeTicks,ImageTags,PrimaryImageAspectRatio,BackdropImageTags,ParentBackdropItemId,ParentBackdropImageTags,SeriesId,SeriesName")}&SortBy=DatePlayed,DateCreated&SortOrder=Descending&Limit=${Math.max(10, Number(liveConfig.renderResume || 10) * 3)}`
+      `/Users/${encodeURIComponent(userId)}/Items?Filters=IsResumable&MediaTypes=Video&Recursive=true&EnableUserData=true&Fields=${encodeURIComponent("UserData,RunTimeTicks,ImageTags,PrimaryImageAspectRatio,BackdropImageTags,ParentBackdropItemId,ParentBackdropImageTags,SeriesId,SeriesName,MediaStreams")}&SortBy=DatePlayed,DateCreated&SortOrder=Descending&Limit=${Math.max(10, Number(liveConfig.renderResume || 10) * 3)}`
     );
     const items = (Array.isArray(data?.Items) ? data.Items : [])
       .filter((it) => Number(it?.UserData?.PlaybackPositionTicks || 0) > 0)
@@ -1429,12 +1429,8 @@ async function renderResume() {
       return;
     }
 
-    const details = await Promise.all(
-      items.map(it => fetchItemDetails(it.Id).catch(() => null))
-    );
-
     container.innerHTML = "";
-    items.forEach((it, idx) => {
+    items.forEach((it) => {
       const card = document.createElement("div");
       card.className = "jf-resume-card";
 
@@ -1442,9 +1438,9 @@ async function renderResume() {
       const totalSec = (it.RunTimeTicks || 0) / 10_000_000;
       const playedSec = (it?.UserData?.PlaybackPositionTicks || 0) / 10_000_000;
       const remainingSec = Math.max(totalSec - playedSec, 0);
-      const d = details[idx];
-      const vStream = d && Array.isArray(d.MediaStreams) ? d.MediaStreams.find(s => s.Type === "Video") : null;
-      const qualityHtml = vStream ? getVideoQualityText(vStream, d?.MediaStreams) : "";
+      // Fork ParticularFlix 4.0.0.18: as faixas vem na propria lista (antes, um pedido por item so para o selo).
+      const vStream = Array.isArray(it.MediaStreams) ? it.MediaStreams.find(s => s.Type === "Video") : null;
+      const qualityHtml = vStream ? getVideoQualityText(vStream, it.MediaStreams) : "";
 
       card.innerHTML = `
         ${hasPrimaryImage(it) ? `<img class="poster" src="${escapeHtml(jfUrl(safePosterImageSrc(it, 160, 80)))}" alt="">` : ""}

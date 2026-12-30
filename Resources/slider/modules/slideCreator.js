@@ -896,9 +896,18 @@ async function createSlide(item, options = {}) {
     return titleDiv;
   }
 
+  // Fork ParticularFlix 4.0.0.18: o item ja diz quais imagens tem. Sem a arte pedida, vai direto para a proxima opcao
+  // (antes, um pedido com erro 404 por cartao). Episodio usa a imagem da serie, que nao vem aqui: esse segue tentando.
+  const ownImageTags = parentId === item.Id && item.ImageTags && Object.keys(item.ImageTags).length ? item.ImageTags : null;
+  const imageKindByType = { clearart: "Art", art: "Art", logo: "Logo", disk: "Disc" };
+
   function tryDisplayElement(index) {
     if (index >= order.length) return;
     const type = String(order[index] || "").trim().toLowerCase();
+    if (ownImageTags && imageKindByType[type] && !ownImageTags[imageKindByType[type]]) {
+      tryDisplayElement(index + 1);
+      return;
+    }
     if (type === "clearart" || type === "art") {
       const element = createClearartElement(() => {
         logoContainer.innerHTML = "";
