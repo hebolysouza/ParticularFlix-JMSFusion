@@ -357,7 +357,19 @@ function shortPreload(url, ms = 1200) {
   return () => { clearTimeout(id); try { link.remove(); } catch {} };
 }
 
+// Fork ParticularFlix 4.0.0.18: em tela pequena o navegador escolhe o fundo de 1280 no srcset, mas o aquecimento baixava o
+// de 1920 (8 MB jogados fora na primeira visita do celular). Aquece o menor tamanho quando ele cobre a tela, que e o caso em
+// que a escolha do navegador e certa; fora disso continua na URL principal.
+function pickWarmUrl(srcset, url) {
+  const need = Math.ceil((window.innerWidth || 0) * (window.devicePixelRatio || 1));
+  const first = String(srcset || "").split(",")[0].trim().match(/^(\S+)\s+(\d+)w$/);
+  return first && need > 0 && Number(first[2]) >= need ? first[1] : url;
+}
+
 async function createSlide(item, options = {}) {
+  // Fork ParticularFlix 4.0.0.18: a configuracao lida no import ainda nao tem o perfil do usuario na primeira visita, e no
+  // celular todos os cards pediam o fundo cheio de uma vez (peakSlider parecia desligado). Le na hora de criar.
+  const config = getConfig();
   const {
     insertAt = null,
     suppressInitialDisplay = false,
@@ -624,9 +636,10 @@ async function createSlide(item, options = {}) {
   const absBackdrop = config.manualBackdropSelection ? manualBackdropUrl : S(backdropUrl);
   const absPlaceholder = S(placeholderUrl);
   const absSrcset = withServerSrcset(srcset || "");
-  const finalBackdropForWarm = absBackdrop;
+  const finalBackdropForWarm = config.manualBackdropSelection ? absBackdrop : pickWarmUrl(absSrcset, absBackdrop);
   const allowPeakWarm = !config.peakSlider || isFirstSlide;
   slide.dataset.background = absBackdrop || S(autoBackdropUrl);
+  slide.dataset.warmBackground = finalBackdropForWarm || slide.dataset.background;
 
   const backdropImg = document.createElement('img');
   backdropImg.className = 'monwui-backdrop';
@@ -704,7 +717,7 @@ async function createSlide(item, options = {}) {
       entries.forEach(entry => {
         if (!entry.isIntersecting) return;
         if (backdropImg.__peakManaged && !isPeakBackdropEligible(backdropImg)) return;
-        const finalBackdrop = config.manualBackdropSelection ? manualBackdropUrl : backdropUrl;
+        const finalBackdrop = finalBackdropForWarm;
         let preload = document.querySelector(`link[rel="preload"][as="image"][href="${finalBackdrop}"]`);
         if (!preload) {
           preload = document.createElement('link');

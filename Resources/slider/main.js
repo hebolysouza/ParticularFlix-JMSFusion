@@ -5103,6 +5103,7 @@ function warmUpcomingBackdrops(count = 3) {
       const s = slides[i + k];
       if (!s) break;
       const candidate =
+        s.dataset.warmBackground ||
         s.dataset.background ||
         s.dataset.backdropUrl ||
         s.dataset.landscapeUrl ||
