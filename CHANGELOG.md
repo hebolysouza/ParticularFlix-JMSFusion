@@ -1,7 +1,7 @@
 # Changelog
 
 This file tracks the changes of the **ParticularFlix fork** of JMSFusion (Jellyfin-MonWUI-Plugin).
-The upstream project by G-grbz was archived on 2026-08-19; this fork keeps it working on Jellyfin 10.11.x,
+The upstream project by G-grbz was archived on 2026-08-19; this fork keeps it working on Jellyfin 12 (4.0.x) and 10.11 (3.8.2.45),
 fixes bugs, closes a security hole and makes the home page lighter. License: GPL-3.0, credits to the
 original authors (G-grbz and contributors) are kept.
 
