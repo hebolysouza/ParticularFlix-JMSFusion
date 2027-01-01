@@ -90,14 +90,9 @@ It is a maintained fork of **JMSFusion** ([Jellyfin-MonWUI-Plugin](https://githu
 
 The plugin adds JavaScript and CSS to the Jellyfin web interface. An app that does not load `/web/index.html` from your server cannot show it.
 
-```mermaid
-flowchart LR
-    A[Jellyfin server] --> B[JMSFusion]
-    B --> C[Web interface]
-    D[Custom folder] --> B
-    C --> E[Browser]
-    C --> F[Mobile apps]
-```
+<p align="center">
+  <img src="img/how-it-works.svg" alt="How it works: the Jellyfin server and your custom folder feed JMSFusion, which changes the web interface shown in the browser and mobile apps" width="100%" />
+</p>
 
 ## Automatic trailers
 

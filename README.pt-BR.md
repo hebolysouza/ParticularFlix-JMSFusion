@@ -90,14 +90,9 @@ O **ParticularFlix** é um servidor de mídia self-hosted feito sobre o Jellyfin
 
 O plugin adiciona JavaScript e CSS à interface web do Jellyfin. Um app que não carrega o `/web/index.html` do seu servidor não consegue mostrá-lo.
 
-```mermaid
-flowchart LR
-    A[Servidor Jellyfin] --> B[JMSFusion]
-    B --> C[Interface web]
-    D[Pasta custom] --> B
-    C --> E[Navegador]
-    C --> F[Apps de celular]
-```
+<p align="center">
+  <img src="img/how-it-works.pt-BR.svg" alt="Como funciona: o servidor Jellyfin e a sua pasta custom alimentam o JMSFusion, que muda a interface web vista no navegador e nos apps de celular" width="100%" />
+</p>
 
 ## Trailers automáticos
 
